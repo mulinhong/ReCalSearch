@@ -1,6 +1,6 @@
 # Public repository access and updates
 
-The reviewed ReCalSearch package is now public at https://github.com/mulinhong/ReCalSearch. It is independent of the author's Work2 repository and accompanies the manuscript prepared for submission to the Expert Systems with Applications (ESWA).
+The reviewed ReCalSearch package is public at https://github.com/mulinhong/ReCalSearch and accompanies the Information Sciences (INS) manuscript. The README and reproduction-scope inventory identify the INS training profile and the distributed materials for each experiment.
 
 ```bash
 git clone https://github.com/mulinhong/ReCalSearch.git

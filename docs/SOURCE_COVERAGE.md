@@ -1,6 +1,6 @@
 # Source coverage and exclusions
 
-For the ESWA manuscript, this repository provides implementation sources and frozen statistical materials. See [Public reproduction scope](REPRODUCTION_SCOPE.md) for the distinction between self-contained statistical replay, archived summaries, and full experiment reruns.
+For the Information Sciences (INS) manuscript, this repository provides implementation sources and frozen statistical materials. See [Public reproduction scope](REPRODUCTION_SCOPE.md) for the experiment inventory, and the README for the INS training profile and explicit overrides of historical CLI defaults.
 
 ## Included original sources
 
@@ -20,6 +20,8 @@ Frozen result pointers:
 - `experiments/reviewer_revision_results/hn_source_ablation/final_protocol/`
 - `experiments/reviewer_revision_results/hn_source_ablation/crossover/r1_1_final_statistics_v1/r1_1_crossover_statistics.json`
 - `experiments/coderankllm_frozen_results/recal_vs_coderank_paired_bootstrap.json`
+
+The INS manuscript additionally reports CodeRankLLM+RRF, fused crossover, margin-routing thresholds, and cached-score deployment replay. Their dedicated result artifacts and complete per-query replay inputs remain to be supplied. Historical fields in `results/published_summary.json` describe the earlier collection snapshot. Use the current documentation to identify files present in this release and the manuscript-reported additions.
 
 ## Not supplied
 

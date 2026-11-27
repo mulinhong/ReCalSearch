@@ -1,8 +1,8 @@
-# ReCalSearch — Retriever-Aligned Code LLM Verification for Cost-Aware Neural Code Search
+# ReCalSearch — Retriever-Calibrated Code LLM Verification for Cost-Aware Neural Code Search
 
-This public repository accompanies the ReCalSearch manuscript prepared for submission to the **Expert Systems with Applications (ESWA)**. It provides implementation sources, experiment scripts, frozen statistical summaries, and six-language paired Nomic/ReCalSearch rank arrays.
+This public repository accompanies the **Information Sciences (INS)** manuscript *ReCalSearch: Retriever-Calibrated Code LLM Verification for Cost-Aware Neural Code Search*. This README follows the author-supplied `ReCalSearch_INS_Manuscript.pdf`, with the version fingerprint recorded in `RELEASE_INFO.json`. It provides implementation sources, experiment scripts, frozen statistical summaries, and six-language paired Nomic/ReCalSearch rank arrays.
 
-The release supports self-contained CPU statistical replay of the Nomic--ReCalSearch paired bootstrap confidence intervals. Full training and inference reruns require external datasets, model weights or adapters, upstream dependencies, experiment-specific inputs, and path configuration. The public package does not contain the per-query inputs needed to recompute the crossover or CodeRankLLM bootstrap intervals. See [Reproduction scope](docs/REPRODUCTION_SCOPE.md) for the exact coverage.
+The bundled Nomic/ReCalSearch arrays and CPU bootstrap script support statistical replay of the paired top-100 reconstruction used for the Nomic contrast in INS Table 1. Full training and inference require externally prepared CodeSearchNet/CoSQA data, model weights or adapters, candidate pools, upstream dependencies, and path configuration. The coverage table below maps the INS results to the materials currently distributed. See [Reproduction scope](docs/REPRODUCTION_SCOPE.md) for the detailed inventory.
 
 ## Start here
 
@@ -19,14 +19,56 @@ The release supports self-contained CPU statistical replay of the Nomic--ReCalSe
 | `results/` | Numerical paper summary (not original raw inference traces for all experiments) |
 | `metadata/` | A *current* environment snapshot, not a precise lock of all historical runs |
 
-## Frozen results from the original experiments
+## INS configuration and training entry point
 
-- **CodeRankLLM baseline:** 100,529 aligned TEST queries; ReCalSearch macro MRR 62.4464% vs CodeRankLLM 60.0006%, paired bootstrap Δ +2.4458 percentage points, 95% CI [2.2533, 2.6448] (10,000 replicates).
-- **Four-source negative mining:** Random 60.6307±0.0984, BM25 59.9958±0.1928, Jina 62.4920±0.0729, Nomic 62.5010±0.0343 macro MRR across three training seeds in the same frozen Nomic pool protocol.
-- **Nomic/Jina verifier-only crossover:** full-query source×pool interaction +1.9254 pp [1.6845, 2.1474]; shared-hit +2.7500 pp [2.4442, 3.0245] (10,000 resamples). These numbers are from the frozen `r1_1_crossover_statistics.json`, not from the main fused protocol.
-- **Main dense retrieval baseline:** CPU bootstrap script and 12 frozen ranks reproduce ReCalSearch minus Nomic direct macro Δ +2.7705 pp [2.6043, 2.9280] (3,000 resamples).
+The following settings come from INS Section 4.2.3. The archived [four-source training manifest](experiments/reviewer_revision_results/hn_source_ablation/final_protocol/r1_1_12run_training_manifest.json) also records this hyperparameter profile for the controlled experiments.
 
-The main verifier (LoRA r=16, alpha=32) and separate four-source controls (r=8, alpha=16) are different training configurations; comparisons within the four-source control use a common configuration. Follow the manuscript for the precise scope of each experiment.
+| Setting | INS value |
+|---|---|
+| Base verifier | Qwen2.5-Coder-7B-Instruct, pointwise Yes/No completion |
+| LoRA | `r=8`, `alpha=16`, dropout `0.05`, attention modules `q_proj k_proj v_proj o_proj` |
+| Main training data | 30,000 Nomic-mined groups, 5,000 per language, two positive copies and seven negatives per group, 270,000 instances |
+| Training | One epoch, main seed 42, AdamW, learning rate `1e-4`, linear decay, warmup ratio `0.03` |
+| Batch and precision | Effective batch 16, maximum length 1,024 tokens, FP16 base model and FP32 trainable LoRA parameters |
+| Controlled studies | Four negative sources and Nomic/Jina crossover use matched training settings with seeds 13, 42, 87 |
+| Main evaluation | Dense pool 100, verify top 15, query-local z-score fusion with `lambda=1`, selected on VALID |
+
+The archived generic `code/train_qwen_verifier.py` defaults include `r=16`, `alpha=32`, learning rate `2e-4`, length 1,536, and additional MLP target modules. Pass the INS settings explicitly when using this entry point. After preparing the original-format JSONL training instances and obtaining the base model, run on a configured single-GPU Linux environment with these paths replaced by your own.
+
+```bash
+python code/train_qwen_verifier.py \
+  --train-file /path/to/combined_nomic_hn7_30k.jsonl \
+  --model-name-or-path /path/to/Qwen2.5-Coder-7B-Instruct \
+  --output-dir /path/to/ins_nomic_seed42 \
+  --epochs 1 --seed 42 --batch-size 1 --gradient-accumulation-steps 16 \
+  --lr 1e-4 --warmup-ratio 0.03 --optim adamw_torch --max-length 1024 \
+  --dtype float16 --trainable-dtype float32 \
+  --lora-r 8 --lora-alpha 16 --lora-dropout 0.05 \
+  --target-modules q_proj k_proj v_proj o_proj --gradient-checkpointing
+```
+
+Training-file construction scripts are listed in [SOURCE_COVERAGE.md](docs/SOURCE_COVERAGE.md). Recreating a specific historical run also requires its training inputs, checkpoint provenance, and compatible environment.
+
+## INS results and distributed reproduction coverage
+
+These values are reported in the supplied INS manuscript. Archived summaries and supplied rank arrays provide the following coverage.
+
+| INS experiment | Reported result | Materials and supported use |
+|---|---|---|
+| Table 1, Nomic versus ReCalSearch | Macro MRR 59.68% to 62.45%, paired delta +2.7705 pp, 95% CI [2.6043, 2.9280] | Twelve paired rank arrays and CPU bootstrap, 3,000 replicates, seed 20261104 |
+| Table 1, CodeRankLLM | ReCalSearch leads by +2.45 pp, 95% CI [2.25, 2.64] | Integration wrappers and frozen 10,000-replicate summary, full aligned CodeRankLLM ranks required for independent recomputation |
+| Table 1, CodeRankLLM + RRF | ReCalSearch leads by +2.12 pp, 95% CI [1.97, 2.28] | Manuscript result, equal-weight RRF with `k=60`, original Nomic order resolves ties, dedicated RRF outputs and bootstrap artifacts still required |
+| Table 2, four-source negatives | Random 60.63±0.10, BM25 60.00±0.19, Jina 62.49±0.07, Nomic 62.50±0.03 macro MRR | Frozen protocols, three-seed summaries, and 10,000-replicate hierarchical-bootstrap summaries, per-query inputs required for replay |
+| Table 2, verifier-only crossover | Full-query interaction +1.93 pp [1.68, 2.15], shared-hit +2.75 pp [2.44, 3.02] | Statistical entry point and frozen 10,000-resample summary, complete per-query crossover inputs required for replay |
+| Table 2, fused crossover | Interaction +0.32 pp [0.19, 0.44] | Manuscript result, dedicated fused-crossover ranks and hierarchical-bootstrap artifacts still required |
+| Table 3, multilingual training | Matched-budget and larger-budget comparisons | Training/evaluation scripts and archived VALID summaries, external training data and checkpoints required |
+| Table 4, margin routing | Macro AUROC 0.857, frozen thresholds retain 91.82% of the gain at 60.66% TEST calls | Analysis and runtime source entry points, INS threshold table, cached scores, and replay outputs still required |
+| Table 4, runtime | Offline fixed-budget routing at 60% reduces verifier-stage latency by 41.55% | Runtime script, original timing inputs and hardware environment required |
+| Table 5, CoSQA transfer | Nomic 59.10%, transferred `lambda=1` 51.52%, sensitivity point `lambda=5` 58.46% MRR | Manuscript results, external CoSQA data and run-specific artifacts required |
+
+The paired top-100 reconstruction yields macro MRR 59.6499% and 62.4204% for Nomic and ReCalSearch. INS Table 1 retains the original aggregate values 59.68% and 62.45% alongside the reconstructed paired intervals. The CPU command below reproduces the reconstruction and its intervals. Keep the aggregate and reconstructed values labelled by their respective source.
+
+The INS timing experiment covers prompt construction, tokenization, and verifier forward passes over cached dense pools for 6,000 queries on an RTX 4090 24 GB, FP16, batch size 4. Full top-15 verification takes 0.553 s/query and offline 60% routing takes 0.323 s/query. Frozen-threshold TEST quality comes from a separate cached-score replay. The paper reports the historical top-100 CodeRankLLM timing separately at 3.307 s/query with vLLM 0.28.0 and BF16.
 
 ## Environment installation (added release metadata)
 
@@ -46,7 +88,7 @@ python -m pip install 'numpy>=1.24,<3'
 python analysis/paired_bootstrap.py --replicates 3000 --seed 20261104
 ```
 
-This reproduces the **Nomic Direct vs ReCalSearch** frozen TEST ranking confidence intervals, not the crossover or CodeRankLLM CI. Other experiment statistics and source scripts are included, but full reruns require original per-query ranked candidates, datasets, model weights, dependencies and the historical directory layout. The original scripts frequently use absolute AutoDL paths; adapt paths in a separate working copy for a new machine. Do not write training outputs into this tracked repository.
+The reference macro delta is +2.7705 pp [2.6043, 2.9280], and the micro delta is +2.8733 pp [2.7713, 2.9767]. The script assigns zero reciprocal rank to targets outside the top 100. Complete runs of the other experiments require their corresponding per-query inputs, model checkpoints, and environment. The original scripts frequently use absolute AutoDL paths, so configure paths for your machine and keep generated outputs outside this tracked release.
 
 ## Evidence and source completeness
 
